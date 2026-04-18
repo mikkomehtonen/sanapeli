@@ -1,0 +1,76 @@
+"""Tests for sanapeli.word_chain."""
+
+import sqlite3
+from pathlib import Path
+
+import pytest
+
+from sanapeli import db
+from sanapeli.word_chain import WordChain, WordChainError
+
+DB_PATH = Path(__file__).resolve().parent.parent / "sanapeli.db"
+
+
+@pytest.fixture()
+def conn() -> sqlite3.Connection:
+    """Return a connection to the real word database."""
+    c = db.get_connection(DB_PATH)
+    yield c
+    c.close()
+
+
+@pytest.fixture()
+def game(conn: sqlite3.Connection) -> WordChain:
+    """Return a fresh WordChain instance."""
+    return WordChain(conn)
+
+
+def test_start_game_valid_word(game: WordChain) -> None:
+    game.start_game("auto")
+    assert game.score == 1
+    assert "auto" in game.chain
+
+
+def test_start_game_invalid_word(game: WordChain) -> None:
+    with pytest.raises(WordChainError, match="not in the word database"):
+        game.start_game("xyzzyqwert")
+
+
+def test_next_word_wrong_prefix(game: WordChain) -> None:
+    game.start_game("auto")  # ends with 'to'
+    with pytest.raises(WordChainError, match="must start with 'to'"):
+        game.next_word("ovi")
+
+
+def test_next_word_correct_prefix(game: WordChain) -> None:
+    game.start_game("talo")  # ends with 'lo'
+    result = game.next_word("lobbailla")
+    assert result == "lobbailla"
+    assert game.score == 2
+
+
+def test_cannot_repeat_word(game: WordChain) -> None:
+    game.start_game("talo")
+    game.next_word("lobbailla")
+    with pytest.raises(WordChainError, match="already been used"):
+        game.next_word("talo")
+
+
+def test_hint_returns_matching_word(game: WordChain) -> None:
+    game.start_game("talo")  # ends with 'lo'
+    hint = game.hint
+    assert hint is not None
+    assert hint.lower().startswith("lo")
+
+
+def test_empty_input_raises(game: WordChain) -> None:
+    game.start_game("talo")
+    with pytest.raises(WordChainError, match="cannot be empty"):
+        game.next_word("")
+
+
+def test_score_increments(game: WordChain) -> None:
+    game.start_game("talo")
+    game.next_word("lobbailla")
+    game.next_word("laadukas")
+    assert game.score == 3

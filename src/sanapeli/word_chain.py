@@ -1,0 +1,108 @@
+"""Core word chain game logic."""
+
+from __future__ import annotations
+
+import sqlite3
+
+from sanapeli import db
+
+
+class WordChainError(Exception):
+    """Raised when a word in the chain is invalid."""
+
+
+class WordChain:
+    """Manages a single game of word chain.
+
+    Rules
+    -----
+    - Each new word must start with the last two letters of the previous word.
+    - A word cannot be used twice in the same game.
+    - The word must exist in the database.
+    """
+
+    def __init__(self, conn: sqlite3.Connection) -> None:
+        self.conn = conn
+        self.chain: list[str] = []
+        self._used: set[str] = set()
+
+    @property
+    def score(self) -> int:
+        """Number of words in the chain."""
+        return len(self.chain)
+
+    def start_game(self, first_word: str) -> None:
+        """Start a new game with *first_word*.
+
+        Raises
+        ------
+        WordChainError
+            If the word is not in the database.
+        """
+        self.chain = [first_word]
+        self._used = {first_word.lower()}
+
+        if not db.is_valid_word(self.conn, first_word):
+            raise WordChainError(f"'{first_word}' is not in the word database.")
+
+    def next_word(self, word: str) -> str:
+        """Validate and append *word* to the chain.
+
+        Returns the word on success.
+
+        Raises
+        ------
+        WordChainError
+            If the word fails any validation rule.
+        """
+        word_lower = word.lower().strip()
+
+        if not word_lower:
+            raise WordChainError("Word cannot be empty.")
+
+        if word_lower in self._used:
+            raise WordChainError(f"'{word}' has already been used.")
+
+        if not db.is_valid_word(self.conn, word):
+            raise WordChainError(f"'{word}' is not in the word database.")
+
+        required = self._required_prefix
+        if word_lower[:2] != required:
+            raise WordChainError(f"'{word}' must start with '{required}'.")
+
+        self.chain.append(word_lower)
+        self._used.add(word_lower)
+        return word_lower
+
+    @property
+    def _required_prefix(self) -> str:
+        """Return the two-letter prefix the next word must have."""
+        if not self.chain:
+            return ""
+        last = self.chain[-1]
+        return last[-2:].lower()
+
+    @property
+    def hint(self) -> str | None:
+        """Return a random hint word that fits the current required prefix."""
+        if not self.chain:
+            return None
+        required = self._required_prefix
+        cur = self.conn.execute(
+            "SELECT word FROM word WHERE word LIKE ? COLLATE NOCASE "
+            "AND word NOT IN (%s) LIMIT 1" % ",".join("?" for _ in self._used),
+            (required + "%", *self._used),
+        )
+        row = cur.fetchone()
+        return row["word"] if row else None
+
+    def remaining_count(self) -> int:
+        """Return an estimate of how many unused words match the current prefix."""
+        if not self.chain:
+            return 0
+        required = self._required_prefix
+        cur = self.conn.execute(
+            "SELECT COUNT(*) FROM word WHERE word LIKE ? COLLATE NOCASE",
+            (required + "%",),
+        )
+        return cur.fetchone()[0]  # type: ignore[no-any-return]
