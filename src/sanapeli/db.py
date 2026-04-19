@@ -10,10 +10,12 @@ SCHEMA_PATH = Path(__file__).resolve().parent.parent.parent / "schema.sql"
 def get_connection(db_path: Path | None = None) -> sqlite3.Connection:
     """Return a connection to the word database."""
     path = db_path or DB_PATH
-    conn = sqlite3.connect(str(path))
+    # Use URI mode to open in read-only mode
+    uri = f"file:{path.absolute()}?mode=ro"
+    conn = sqlite3.connect(uri, uri=True)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL")
     return conn
+
 
 
 def init_db(conn: sqlite3.Connection) -> None:
