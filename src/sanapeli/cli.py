@@ -150,7 +150,15 @@ def _run_game_loop(
             ch = stdscr.getch()
             if ch in (ord("q"), ord("Q"), ord("x"), ord("X")):
                 break
-            if ch in (10, 13, curses.KEY_ENTER):
+            if ch == ord("1"):
+                menu_state = None
+                game = WordChain(conn, rule_length=2)
+                input_buffer = ""
+            elif ch == ord("2"):
+                menu_state = None
+                game = WordChain(conn, rule_length=3)
+                input_buffer = ""
+            elif ch in (10, 13, curses.KEY_ENTER):
                 word = input_buffer.strip()
                 if word == "1":
                     menu_state = None
