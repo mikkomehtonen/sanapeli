@@ -334,7 +334,9 @@ def _run_game_loop(
     if answer:
         stdscr.addstr(y, 0, f"Answer: {answer}")
     stdscr.refresh()
-    time.sleep(3)
+    curses.curs_set(1)
+    stdscr.nodelay(False)
+    stdscr.getch()
 
 
 def _play_game(conn: sqlite3.Connection, rule_length: int | None) -> None:
