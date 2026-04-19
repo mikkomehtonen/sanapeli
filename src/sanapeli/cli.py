@@ -328,8 +328,10 @@ def _run_game_loop(
     y = 4
     if game.chain:
         chain_str = " -> ".join(game.chain)
-        stdscr.addstr(y, 0, chain_str[:min(w, 70)])
-        y += 1
+        line_width = max(40, w - 2)
+        for i in range(0, len(chain_str), line_width):
+            stdscr.addstr(y, 0, chain_str[i : i + line_width])
+            y += 1
     answer = game.possible_word
     if answer:
         stdscr.addstr(y, 0, f"Answer: {answer}")
