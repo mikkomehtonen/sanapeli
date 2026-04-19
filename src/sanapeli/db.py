@@ -17,7 +17,6 @@ def get_connection(db_path: Path | None = None) -> sqlite3.Connection:
     return conn
 
 
-
 def init_db(conn: sqlite3.Connection) -> None:
     """Apply the schema to the database if tables don't exist."""
     with open(SCHEMA_PATH, encoding="utf-8") as f:

@@ -56,6 +56,8 @@ def _play_game(conn: sqlite3.Connection, rule_length: int) -> None:
 
         if guess in ("quit", "q"):
             print(f"\nGame over! Final score: {game.score}")
+            if word := game.possible_word:
+                print(f"A possible word was: '{word}'")
             return
 
         if guess == "hint":
@@ -75,6 +77,8 @@ def _play_game(conn: sqlite3.Connection, rule_length: int) -> None:
             if lives == 0:
                 print("\nNo more lives left! Game over.")
                 print(f"Final score: {game.score}")
+                if word := game.possible_word:
+                    print(f"A possible word was: '{word}'")
             else:
                 print(f"Lives remaining: {lives}")
 

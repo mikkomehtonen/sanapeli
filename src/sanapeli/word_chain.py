@@ -105,6 +105,18 @@ class WordChain:
         row = cur.fetchone()
         return row["word"] if row else None
 
+    @property
+    def possible_word(self) -> str | None:
+        """Return a random possible word that fits the current required prefix."""
+        if not self.chain:
+            return None
+        required = self._required_prefix
+        placeholders = ", ".join(["?"] * len(self._used))
+        query = f"SELECT word FROM word WHERE word LIKE ? COLLATE NOCASE AND word NOT IN ({placeholders}) ORDER BY RANDOM() LIMIT 1"
+        cur = self.conn.execute(query, (required + "%", *self._used))
+        row = cur.fetchone()
+        return row["word"] if row else None
+
     def remaining_count(self) -> int:
         """Return an estimate of how many unused words match the current prefix."""
         if not self.chain:
