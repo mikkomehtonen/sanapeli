@@ -102,3 +102,42 @@ def test_custom_rule_length(conn: sqlite3.Connection) -> None:
     game.start_game("talo")
     with pytest.raises(WordChainError, match="must start with 'alo'"):
         game.next_word("lobbailla")
+
+
+def test_timer_starts_at_limit(game: WordChain) -> None:
+    game.start_timer()
+    assert game.time_remaining == game._time_limit
+
+
+def test_timer_not_expired_after_start(game: WordChain) -> None:
+    game.start_timer()
+    assert game.time_expired is False
+
+
+def test_timer_expires_after_tick(game: WordChain) -> None:
+    game.start_timer()
+    game.tick(float(game._time_limit) + 1)
+    assert game.time_remaining == 0
+    assert game.time_expired is True
+
+
+def test_time_remaining_decrements(game: WordChain) -> None:
+    game.start_timer()
+    game.tick(5)
+    assert game.time_remaining == game._time_limit - 5
+
+
+def test_timer_clamped_at_zero(game: WordChain) -> None:
+    game.start_timer()
+    game.tick(float(game._time_limit) + 10)
+    assert game.time_remaining == 0
+    assert game.time_expired is True
+
+
+def test_timer_resets_after_start_timer(game: WordChain) -> None:
+    game.start_timer()
+    game.tick(float(game._time_limit))
+    assert game.time_expired is True
+    game.start_timer()
+    assert game.time_remaining == game._time_limit
+    assert game.time_expired is False

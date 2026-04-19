@@ -21,12 +21,15 @@ class WordChain:
     - The word must exist in the database.
     """
 
+    _time_limit: int = 15
+
     def __init__(self, conn: sqlite3.Connection, rule_length: int = 2) -> None:
         self.conn = conn
         self._rule_length = rule_length
         self.chain: list[str] = []
         self._used: set[str] = set()
         self._hint_used: bool = False
+        self._time_remaining: float = 0.0
 
     @property
     def score(self) -> int:
@@ -136,3 +139,21 @@ class WordChain:
         )
         res = cur.fetchone()
         return res[0] if res else 0
+
+    def start_timer(self) -> None:
+        """Start the turn timer."""
+        self._time_remaining = float(self._time_limit)
+
+    @property
+    def time_remaining(self) -> int:
+        """Seconds remaining in the current timer."""
+        return max(0, round(self._time_remaining))
+
+    @property
+    def time_expired(self) -> bool:
+        """Whether the timer has expired."""
+        return self._time_remaining <= 0
+
+    def tick(self, dt: float) -> None:
+        """Advance the timer by *dt* seconds."""
+        self._time_remaining = max(0, self._time_remaining - dt)
