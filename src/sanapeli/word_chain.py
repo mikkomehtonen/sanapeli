@@ -88,11 +88,9 @@ class WordChain:
         if not self.chain:
             return None
         required = self._required_prefix
-        cur = self.conn.execute(
-            "SELECT word FROM word WHERE word LIKE ? COLLATE NOCASE "
-            "AND word NOT IN (%s) LIMIT 1" % ",".join("?" for _ in self._used),
-            (required + "%", *self._used),
-        )
+        placeholders = ", ".join(["?"] * len(self._used))
+        query = f"SELECT word FROM word WHERE word LIKE ? COLLATE NOCASE AND word NOT IN ({placeholders}) LIMIT 1"
+        cur = self.conn.execute(query, (required + "%", *self._used))
         row = cur.fetchone()
         return row["word"] if row else None
 
@@ -105,4 +103,5 @@ class WordChain:
             "SELECT COUNT(*) FROM word WHERE word LIKE ? COLLATE NOCASE",
             (required + "%",),
         )
-        return cur.fetchone()[0]  # type: ignore[no-any-return]
+        res = cur.fetchone()
+        return res[0] if res else 0
