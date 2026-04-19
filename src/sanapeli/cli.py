@@ -28,6 +28,7 @@ def _print_banner(rule_length: int) -> None:
 
 def _play_game(conn: sqlite3.Connection, rule_length: int) -> None:
     game = WordChain(conn, rule_length=rule_length)
+    lives = 3
 
     first_word = input("Enter the first word: ").strip()
     if not first_word:
@@ -43,11 +44,11 @@ def _play_game(conn: sqlite3.Connection, rule_length: int) -> None:
     print(f"Chain starts with: '{first_word}'")
     print()
 
-    while True:
+    while lives > 0:
         required = game._required_prefix
         remaining = game.remaining_count()
         print(
-            f"Score: {game.score} | Next word must start with '{required}' "
+            f"Score: {game.score} | Lives: {lives} | Next word must start with '{required}' "
             f"| ({remaining} words match)"
         )
 
@@ -55,7 +56,7 @@ def _play_game(conn: sqlite3.Connection, rule_length: int) -> None:
 
         if guess in ("quit", "q"):
             print(f"\nGame over! Final score: {game.score}")
-            break
+            return
 
         if guess == "hint":
             hint = game.hint
@@ -69,7 +70,15 @@ def _play_game(conn: sqlite3.Connection, rule_length: int) -> None:
             game.next_word(guess)
             print(f"  -> '{guess}' is correct!")
         except WordChainError as exc:
+            lives -= 1
             print(f"  -> Error: {exc}")
+            if lives == 0:
+                print("\nNo more lives left! Game over.")
+                print(f"Final score: {game.score}")
+            else:
+                print(f"Lives remaining: {lives}")
+
+    return
 
 
 def main() -> None:
