@@ -39,7 +39,7 @@ def _draw_ui(
         y += 2
         if error_message:
             stdscr.addstr(
-                y, 0, f"ERROR: {error_message}", curses.A_BOLD | curses.A_REVERSE
+                y, 0, f"{error_message}", curses.A_BOLD | curses.A_REVERSE
             )
             y += 1
         y += 1
@@ -84,7 +84,7 @@ def _draw_ui(
 
     # Error message
     if error_message:
-        stdscr.addstr(y, 0, f"ERROR: {error_message}", curses.A_BOLD | curses.A_REVERSE)
+        stdscr.addstr(y, 0, f"{error_message}", curses.A_BOLD | curses.A_REVERSE)
         y += 1
 
     # Input Area
@@ -320,13 +320,17 @@ def _run_game_loop(
 
     # Final screen before exiting
     stdscr.clear()
-    ...
+    h, w = stdscr.getmaxyx()
     stdscr.addstr(0, 0, "GAME OVER")
     stdscr.addstr(2, 0, f"Final Score: {game.score}")
+    y = 4
     if game.chain:
-        # Avoid overflow in addstr
         chain_str = " -> ".join(game.chain)
-        stdscr.addstr(4, 0, chain_str[:70])
+        stdscr.addstr(y, 0, chain_str[:min(w, 70)])
+        y += 1
+    answer = game.possible_word
+    if answer:
+        stdscr.addstr(y, 0, f"Answer: {answer}")
     stdscr.refresh()
     time.sleep(3)
 
