@@ -1,20 +1,30 @@
 """Tests for sanapeli.word_chain."""
 
 import sqlite3
-from pathlib import Path
-
 import pytest
 
 from sanapeli import db
 from sanapeli.word_chain import WordChain, WordChainError
 
-DB_PATH = Path(__file__).resolve().parent.parent / "sanapeli.db"
-
-
 @pytest.fixture()
 def conn() -> sqlite3.Connection:
-    """Return a connection to the real word database."""
-    c = db.get_connection(DB_PATH)
+    """Return a connection to an in-memory test database."""
+    c = sqlite3.connect(":memory:")
+    c.row_factory = sqlite3.Row
+    db.init_db(c)
+    # Seed the database with words used in tests
+    test_words = [
+        ("auto", "noun"),
+        ("talo", "noun"),
+        ("lobbailla", "noun"),
+        ("laadukas", "noun"),
+        ("ovi", "noun"),
+    ]
+    c.executemany(
+        "INSERT INTO word (word, part_of_speech) VALUES (?, ?)", 
+        test_words
+    )
+    c.commit()
     yield c
     c.close()
 
