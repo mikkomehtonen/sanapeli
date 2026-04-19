@@ -91,7 +91,8 @@ def _run_game_loop(
 
     game_started = False
 
-    stdscr.nodelay(False)
+    curses.curs_set(0)
+    stdscr.nodelay(True)
     stdscr.timeout(50)  # 50ms polling rate
 
     # Tracking for optimized redraw
@@ -103,6 +104,17 @@ def _run_game_loop(
     last_drawn_error: str | None = None
     error_message: str | None = None
     error_time: float = 0.0
+
+    utf8_buf = bytearray()
+
+    def _is_continuation(b: int) -> bool:
+        return 0x80 <= b <= 0xBF
+
+    def _decode_utf8() -> str | None:
+        try:
+            return utf8_buf.decode("utf-8")
+        except UnicodeDecodeError:
+            return None
 
     while lives > 0:
         current_time = time.monotonic()
@@ -161,10 +173,25 @@ def _run_game_loop(
             # Handle Backspace
             elif ch in (curses.KEY_BACKSPACE, 127, 8, ord("\b")):
                 input_buffer = input_buffer[:-1]
+                utf8_buf.clear()
 
-            # Handle other characters (printable)
-            elif 32 <= ch <= 126:
-                input_buffer += chr(ch)
+            # Handle UTF-8 multi-byte characters
+            else:
+                if _is_continuation(ch):
+                    utf8_buf.append(ch)
+                    decoded = _decode_utf8()
+                    if decoded is not None:
+                        input_buffer += decoded
+                        utf8_buf.clear()
+                else:
+                    if utf8_buf:
+                        utf8_buf.clear()
+                    if 0 <= ch <= 0x10FFFF:
+                        utf8_buf.append(ch)
+                        decoded = _decode_utf8()
+                        if decoded is not None:
+                            input_buffer += decoded
+                            utf8_buf.clear()
 
         # Check for timeout
         if game_started and game.time_expired:
