@@ -18,6 +18,7 @@ def _draw_ui(
     lives: int,
     input_buffer: str,
     required: str,
+    game_started: bool = False,
 ) -> None:
     """Redraw the entire screen."""
     stdscr.erase()
@@ -32,25 +33,29 @@ def _draw_ui(
     y = 4
     stdscr.addstr(y, 0, f"Score: {game.score} | Lives: {lives}")
     y += 1
-    stdscr.addstr(y, 0, f"Next word must start with: '{required}'")
-    y += 1
-    stdscr.addstr(y, 0, f"({game.remaining_count()} words match)")
+    if game_started:
+        stdscr.addstr(y, 0, f"Next word must start with: '{required}'")
+        y += 1
+        stdscr.addstr(y, 0, f"({game.remaining_count()} words match)")
+        # Timer bar
+        y += 2
+        bar_width = 20
+        full = "█" * bar_width
+        empty = "░" * bar_width
 
-    # Timer bar
-    y += 2
-    bar_width = 20
-    full = "█" * bar_width
-    empty = "░" * bar_width
-    
-    if game.time_remaining > 0:
-        fraction = 1.0 - (game.time_remaining / game._time_limit)
-        filled = round(fraction * bar_width)
-        bar = full[:filled] + empty[: bar_width - filled]
-        timer_str = f"[{bar}] {game.time_remaining}s"
+        if game.time_remaining > 0:
+            fraction = 1.0 - (game.time_remaining / game._time_limit)
+            filled = round(fraction * bar_width)
+            bar = full[:filled] + empty[: bar_width - filled]
+            timer_str = f"[{bar}] {game.time_remaining}s"
+        else:
+            timer_str = "[TIMEOUT]"
+
+        stdscr.addstr(y, 0, f"  {timer_str}")
+        y += 2
     else:
-        timer_str = "[TIMEOUT]"
-
-    stdscr.addstr(y, 0, f"  {timer_str}")
+        stdscr.addstr(y, 0, "Type any word to start the game.")
+        y += 1
 
     # Input Area
     y += 3
@@ -58,28 +63,30 @@ def _draw_ui(
     y += 1
     stdscr.addstr(y, 0, "> ", curses.A_BOLD)
     # Ensure we don't write beyond window width
-    stdscr.addstr(y, 2, input_buffer[:w-4])
+    stdscr.addstr(y, 2, input_buffer[: w - 4])
 
     # Footer
     y = h - 2
-    if y > 6: # Only show if there is space
+    if y > 6:  # Only show if there is space
         stdscr.addstr(y, 0, "-" * min(w, 50))
         stdscr.addstr(y + 1, 0, "Press 'q' or 'quit' to exit.")
 
     stdscr.refresh()
 
 
-def _run_game_loop(stdscr: curses.window, conn: sqlite3.Connection, rule_length: int) -> None:
+def _run_game_loop(
+    stdscr: curses.window, conn: sqlite3.Connection, rule_length: int
+) -> None:
     """The main interactive loop using curses."""
     game = WordChain(conn, rule_length=rule_length)
     lives = 3
     input_buffer = ""
     last_time = time.monotonic()
-    
+
     game_started = False
 
     stdscr.nodelay(False)
-    stdscr.timeout(50) # 50ms polling rate
+    stdscr.timeout(50)  # 50ms polling rate
 
     # Tracking for optimized redraw
     last_drawn_input = ""
@@ -109,7 +116,7 @@ def _run_game_loop(stdscr: curses.window, conn: sqlite3.Connection, rule_length:
                 if not word:
                     input_buffer = ""
                     continue
-                
+
                 try:
                     if not game_started:
                         game.start_game(word)
@@ -117,11 +124,11 @@ def _run_game_loop(stdscr: curses.window, conn: sqlite3.Connection, rule_length:
                         game.start_timer()
                     else:
                         game.next_word(word)
-                    
+
                     # Successful word - reset timer for next turn
                     game.start_timer()
                     input_buffer = ""
-                except WordChainError as e:
+                except WordChainError:
                     lives -= 1
                     input_buffer = ""
                     if lives == 0:
@@ -135,7 +142,7 @@ def _run_game_loop(stdscr: curses.window, conn: sqlite3.Connection, rule_length:
                     game.start_timer()
 
             # Handle Backspace
-            elif ch in (curses.KEY_BACKSPACE, 127, 8, ord('\b')):
+            elif ch in (curses.KEY_BACKSPACE, 127, 8, ord("\b")):
                 input_buffer = input_buffer[:-1]
 
             # Handle other characters (printable)
@@ -145,22 +152,23 @@ def _run_game_loop(stdscr: curses.window, conn: sqlite3.Connection, rule_length:
         # Check for timeout
         if game_started and game.time_expired:
             lives -= 1
-            game.start_timer() # Reset timer for the next turn
+            game.start_timer()  # Reset timer for the next turn
             if lives == 0:
                 break
-        
+
         required = game._required_prefix if game_started else "ANY"
 
         # Optimized redraw check
         current_seconds = game.time_remaining
-        if (input_buffer != last_drawn_input or
-            current_seconds != last_drawn_seconds or
-            lives != last_drawn_lives or
-            game.score != last_drawn_score or
-            required != last_drawn_required):
-            
-            _draw_ui(stdscr, game, lives, input_buffer, required)
-            
+        if (
+            input_buffer != last_drawn_input
+            or current_seconds != last_drawn_seconds
+            or lives != last_drawn_lives
+            or game.score != last_drawn_score
+            or required != last_drawn_required
+        ):
+            _draw_ui(stdscr, game, lives, input_buffer, required, game_started)
+
             last_drawn_input = input_buffer
             last_drawn_seconds = current_seconds
             last_drawn_lives = lives
@@ -202,7 +210,9 @@ def main() -> None:
     print("\n" + "=" * 50)
     print("  SANAPELI — Finnish Word Chain Game")
     print("=" * 50)
-    print(f"\nRules:\n  - Each word must start with the last {rule_length} letters of the previous word.\n  - Words cannot be reused.\n  - Words must be in the Finnish word database.\n  - Each turn has a 15-second timer. When it expires, you lose a life.\n  - Type 'quit' or 'q' to end the game.")
+    print(
+        f"\nRules:\n  - Each word must start with the last {rule_length} letters of the previous word.\n  - Words cannot be reused.\n  - Words must be in the Finnish word database.\n  - Each turn has a 15-second timer. When it expires, you lose a life.\n  - Type 'quit' or 'q' to end the game."
+    )
     print()
 
     try:
