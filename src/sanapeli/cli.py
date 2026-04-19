@@ -44,7 +44,7 @@ def _draw_ui(
         empty = "░" * bar_width
 
         if game.time_remaining > 0:
-            fraction = 1.0 - (game.time_remaining / game._time_limit)
+            fraction = game.time_remaining / game._time_limit
             filled = round(fraction * bar_width)
             bar = full[:filled] + empty[: bar_width - filled]
             timer_str = f"[{bar}] {game.time_remaining}s"
