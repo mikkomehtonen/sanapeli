@@ -246,6 +246,8 @@ def _run_game_loop(
                     # Successful word - reset timer for next turn
                     game.start_timer()
                     input_buffer = ""
+                    if game_started and game.remaining_count() == 0:
+                        break
                 except WordChainError as e:
                     lives -= 1
                     error_message = str(e)
