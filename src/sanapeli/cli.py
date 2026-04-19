@@ -20,10 +20,34 @@ def _draw_ui(
     required: str,
     game_started: bool = False,
     error_message: str | None = None,
+    menu_state: str | None = None,
 ) -> None:
     """Redraw the entire screen."""
     stdscr.erase()
     h, w = stdscr.getmaxyx()
+
+    if menu_state is not None:
+        stdscr.addstr(0, 0, "=" * min(w, 50))
+        stdscr.addstr(1, 0, "  SANAPELI — Finnish Word Chain Game")
+        stdscr.addstr(2, 0, "=" * min(w, 50))
+        y = 4
+        stdscr.addstr(y, 0, "Select mode:")
+        y += 1
+        stdscr.addstr(y, 0, "1. Easy (2 letters)")
+        y += 1
+        stdscr.addstr(y, 0, "2. Hard (3 letters)")
+        y += 2
+        if error_message:
+            stdscr.addstr(
+                y, 0, f"ERROR: {error_message}", curses.A_BOLD | curses.A_REVERSE
+            )
+            y += 1
+        y += 1
+        stdscr.addstr(y, 0, "Type '1' or '2' to select, 'q' to quit.")
+        y += 2
+        stdscr.addstr(y, 0, "-" * min(w, 50))
+        stdscr.refresh()
+        return
 
     # Banner/Header
     stdscr.addstr(0, 0, "=" * min(w, 50))
@@ -81,10 +105,14 @@ def _draw_ui(
 
 
 def _run_game_loop(
-    stdscr: curses.window, conn: sqlite3.Connection, rule_length: int
+    stdscr: curses.window, conn: sqlite3.Connection, rule_length: int | None
 ) -> None:
     """The main interactive loop using curses."""
-    game = WordChain(conn, rule_length=rule_length)
+    menu_state: str | None = None
+    if rule_length is None:
+        menu_state = "difficulty"
+
+    game = WordChain(conn, rule_length=rule_length if rule_length else 2)
     lives = 3
     input_buffer = ""
     last_time = time.monotonic()
@@ -116,7 +144,64 @@ def _run_game_loop(
         except UnicodeDecodeError:
             return None
 
-    while lives > 0:
+    while True:
+        if menu_state is not None:
+            current_time = time.monotonic()
+            ch = stdscr.getch()
+            if ch in (ord("q"), ord("Q"), ord("x"), ord("X")):
+                break
+            if ch in (10, 13, curses.KEY_ENTER):
+                word = input_buffer.strip()
+                if word == "1":
+                    menu_state = None
+                    game = WordChain(conn, rule_length=2)
+                    input_buffer = ""
+                elif word == "2":
+                    menu_state = None
+                    game = WordChain(conn, rule_length=3)
+                    input_buffer = ""
+                else:
+                    error_message = "Please type '1' or '2'."
+                    error_time = current_time
+                    input_buffer = ""
+            elif ch in (curses.KEY_BACKSPACE, 127, 8, ord("\b")):
+                input_buffer = input_buffer[:-1]
+                utf8_buf.clear()
+            else:
+                if _is_continuation(ch):
+                    utf8_buf.append(ch)
+                    decoded = _decode_utf8()
+                    if decoded is not None:
+                        input_buffer += decoded
+                        utf8_buf.clear()
+                else:
+                    if utf8_buf:
+                        utf8_buf.clear()
+                    if 0 <= ch <= 0x10FFFF:
+                        utf8_buf.append(ch)
+                        decoded = _decode_utf8()
+                        if decoded is not None:
+                            input_buffer += decoded
+                            utf8_buf.clear()
+
+            _draw_ui(
+                stdscr,
+                game,
+                lives,
+                input_buffer,
+                "ANY",
+                False,
+                error_message,
+                menu_state,
+            )
+
+            if error_message and current_time - error_time > 3:
+                error_message = None
+
+            if menu_state is not None:
+                continue
+            # Fall through to game loop below
+
         current_time = time.monotonic()
         dt = current_time - last_time
         last_time = current_time
@@ -238,7 +323,7 @@ def _run_game_loop(
     time.sleep(3)
 
 
-def _play_game(conn: sqlite3.Connection, rule_length: int) -> None:
+def _play_game(conn: sqlite3.Connection, rule_length: int | None) -> None:
     curses.wrapper(lambda stdscr: _run_game_loop(stdscr, conn, rule_length))
 
 
@@ -250,23 +335,8 @@ def main() -> None:
     conn = db.get_connection(DB_PATH)
     db.init_db(conn)
 
-    print("Select mode:")
-    print("1. Easy (2 letters)")
-    print("2. Hard (3 letters)")
-    choice = input("> ").strip()
-
-    rule_length = 3 if choice == "2" else 2
-
-    print("\n" + "=" * 50)
-    print("  SANAPELI — Finnish Word Chain Game")
-    print("=" * 50)
-    print(
-        f"\nRules:\n  - Each word must start with the last {rule_length} letters of the previous word.\n  - Words cannot be reused.\n  - Words must be in the Finnish word database.\n  - Each turn has a 15-second timer. When it expires, you lose a life.\n  - Type 'quit' or 'q' to end the game."
-    )
-    print()
-
     try:
-        _play_game(conn, rule_length)
+        _play_game(conn, rule_length=None)
     except (EOFError, KeyboardInterrupt):
         print("\nGame interrupted.")
     finally:
