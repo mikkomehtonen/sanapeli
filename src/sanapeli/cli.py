@@ -19,6 +19,7 @@ def _draw_ui(
     input_buffer: str,
     required: str,
     game_started: bool = False,
+    error_message: str | None = None,
 ) -> None:
     """Redraw the entire screen."""
     stdscr.erase()
@@ -57,8 +58,13 @@ def _draw_ui(
         stdscr.addstr(y, 0, "Type any word to start the game.")
         y += 1
 
+    # Error message
+    if error_message:
+        stdscr.addstr(y, 0, f"ERROR: {error_message}", curses.A_BOLD | curses.A_REVERSE)
+        y += 1
+
     # Input Area
-    y += 3
+    y += 2
     stdscr.addstr(y, 0, "Type your word and press Enter:")
     y += 1
     stdscr.addstr(y, 0, "> ", curses.A_BOLD)
@@ -94,12 +100,19 @@ def _run_game_loop(
     last_drawn_lives = -int(0)
     last_drawn_score = -1
     last_drawn_required = ""
+    last_drawn_error: str | None = None
+    error_message: str | None = None
+    error_time: float = 0.0
 
     while lives > 0:
         current_time = time.monotonic()
         dt = current_time - last_time
         last_time = current_time
         game.tick(dt)
+
+        # Auto-clear error after 3 seconds
+        if error_message and current_time - error_time > 3:
+            error_message = None
 
         # Handle input
         try:
@@ -128,14 +141,18 @@ def _run_game_loop(
                     # Successful word - reset timer for next turn
                     game.start_timer()
                     input_buffer = ""
-                except WordChainError:
+                except WordChainError as e:
                     lives -= 1
+                    error_message = str(e)
+                    error_time = current_time
                     input_buffer = ""
                     if lives == 0:
                         break
                     game.start_timer()
-                except Exception:
+                except Exception as e:
                     lives -= 1
+                    error_message = str(e)
+                    error_time = current_time
                     input_buffer = ""
                     if lives == 0:
                         break
@@ -152,6 +169,8 @@ def _run_game_loop(
         # Check for timeout
         if game_started and game.time_expired:
             lives -= 1
+            error_message = "Timeout!"
+            error_time = current_time
             game.start_timer()  # Reset timer for the next turn
             if lives == 0:
                 break
@@ -166,14 +185,18 @@ def _run_game_loop(
             or lives != last_drawn_lives
             or game.score != last_drawn_score
             or required != last_drawn_required
+            or error_message != last_drawn_error
         ):
-            _draw_ui(stdscr, game, lives, input_buffer, required, game_started)
+            _draw_ui(
+                stdscr, game, lives, input_buffer, required, game_started, error_message
+            )
 
             last_drawn_input = input_buffer
             last_drawn_seconds = current_seconds
             last_drawn_lives = lives
             last_drawn_score = game.score
             last_drawn_required = required
+            last_drawn_error = error_message
 
     # Final screen before exiting
     stdscr.clear()
