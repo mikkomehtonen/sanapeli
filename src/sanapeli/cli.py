@@ -1,5 +1,3 @@
-"""Terminal-based word chain game."""
-
 from __future__ import annotations
 
 import sqlite3
@@ -12,13 +10,15 @@ from sanapeli.word_chain import WordChain, WordChainError
 DB_PATH = Path(__file__).resolve().parent.parent.parent / "sanapeli.db"
 
 
-def _print_banner() -> None:
+def _print_banner(rule_length: int) -> None:
     print("=" * 50)
     print("  SANAPELI — Finnish Word Chain Game")
     print("=" * 50)
     print()
     print("Rules:")
-    print("  - Each word must start with the last 2 letters of the previous word.")
+    print(
+        f"  - Each word must start with the last {rule_length} letters of the previous word."
+    )
     print("  - Words cannot be reused.")
     print("  - Words must be in the Finnish word database.")
     print("  - Type 'quit' or 'q' to end the game.")
@@ -26,8 +26,8 @@ def _print_banner() -> None:
     print()
 
 
-def _play_game(conn: sqlite3.Connection) -> None:
-    game = WordChain(conn)
+def _play_game(conn: sqlite3.Connection, rule_length: int) -> None:
+    game = WordChain(conn, rule_length=rule_length)
 
     first_word = input("Enter the first word: ").strip()
     if not first_word:
@@ -80,10 +80,17 @@ def main() -> None:
     conn = db.get_connection(DB_PATH)
     db.init_db(conn)
 
-    _print_banner()
+    print("Select mode:")
+    print("1. Easy (2 letters)")
+    print("2. Hard (3 letters)")
+    choice = input("> ").strip()
+
+    rule_length = 3 if choice == "2" else 2
+
+    _print_banner(rule_length)
 
     try:
-        _play_game(conn)
+        _play_game(conn, rule_length)
     except (EOFError, KeyboardInterrupt):
         print("\nGame interrupted.")
     finally:

@@ -6,6 +6,7 @@ import pytest
 from sanapeli import db
 from sanapeli.word_chain import WordChain, WordChainError
 
+
 @pytest.fixture()
 def conn() -> sqlite3.Connection:
     """Return a connection to an in-memory test database."""
@@ -20,10 +21,7 @@ def conn() -> sqlite3.Connection:
         ("laadukas", "noun"),
         ("ovi", "noun"),
     ]
-    c.executemany(
-        "INSERT INTO word (word, part_of_speech) VALUES (?, ?)", 
-        test_words
-    )
+    c.executemany("INSERT INTO word (word, part_of_speech) VALUES (?, ?)", test_words)
     c.commit()
     yield c
     c.close()
@@ -84,3 +82,17 @@ def test_score_increments(game: WordChain) -> None:
     game.next_word("lobbailla")
     game.next_word("laadukas")
     assert game.score == 3
+
+
+def test_word_too_short(game: WordChain) -> None:
+    """Test that words shorter than rule_length raise an error."""
+    with pytest.raises(WordChainError, match="at least 2 letters long"):
+        game.start_game("a")
+
+
+def test_custom_rule_length(conn: sqlite3.Connection) -> None:
+    """Test that a custom rule_length works."""
+    game = WordChain(conn, rule_length=3)
+    game.start_game("talo")
+    with pytest.raises(WordChainError, match="must start with 'alo'"):
+        game.next_word("lobbailla")

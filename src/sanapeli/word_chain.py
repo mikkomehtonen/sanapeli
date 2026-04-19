@@ -16,13 +16,14 @@ class WordChain:
 
     Rules
     -----
-    - Each new word must start with the last two letters of the previous word.
+    - Each new word must start with the last N letters of the previous word (N is 2 for easy, 3 for hard).
     - A word cannot be used twice in the same game.
     - The word must exist in the database.
     """
 
-    def __init__(self, conn: sqlite3.Connection) -> None:
+    def __init__(self, conn: sqlite3.Connection, rule_length: int = 2) -> None:
         self.conn = conn
+        self._rule_length = rule_length
         self.chain: list[str] = []
         self._used: set[str] = set()
 
@@ -37,8 +38,13 @@ class WordChain:
         Raises
         ------
         WordChainError
-            If the word is not in the database.
+            If the word is not in the database or too short for the rule.
         """
+        if len(first_word) < self._rule_length:
+            raise WordChainError(
+                f"Word must be at least {self._rule_length} letters long."
+            )
+
         self.chain = [first_word]
         self._used = {first_word.lower()}
 
@@ -60,6 +66,11 @@ class WordChain:
         if not word_lower:
             raise WordChainError("Word cannot be empty.")
 
+        if len(word_lower) < self._rule_length:
+            raise WordChainError(
+                f"Word must be at least {self._rule_length} letters long."
+            )
+
         if word_lower in self._used:
             raise WordChainError(f"'{word}' has already been used.")
 
@@ -67,7 +78,7 @@ class WordChain:
             raise WordChainError(f"'{word}' is not in the word database.")
 
         required = self._required_prefix
-        if word_lower[:2] != required:
+        if word_lower[: self._rule_length] != required:
             raise WordChainError(f"'{word}' must start with '{required}'.")
 
         self.chain.append(word_lower)
@@ -76,11 +87,11 @@ class WordChain:
 
     @property
     def _required_prefix(self) -> str:
-        """Return the two-letter prefix the next word must have."""
+        """Return the N-letter prefix the next word must have."""
         if not self.chain:
             return ""
         last = self.chain[-1]
-        return last[-2:].lower()
+        return last[-self._rule_length :].lower()
 
     @property
     def hint(self) -> str | None:
