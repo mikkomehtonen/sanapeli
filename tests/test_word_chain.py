@@ -71,6 +71,12 @@ def test_hint_returns_matching_word(game: WordChain) -> None:
     assert hint.lower().startswith("lo")
 
 
+def test_hint_can_only_be_used_once(game: WordChain) -> None:
+    game.start_game("talo")
+    game.hint
+    assert game.hint is None
+
+
 def test_empty_input_raises(game: WordChain) -> None:
     game.start_game("talo")
     with pytest.raises(WordChainError, match="cannot be empty"):

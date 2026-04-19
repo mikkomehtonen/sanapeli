@@ -26,6 +26,7 @@ class WordChain:
         self._rule_length = rule_length
         self.chain: list[str] = []
         self._used: set[str] = set()
+        self._hint_used: bool = False
 
     @property
     def score(self) -> int:
@@ -95,7 +96,14 @@ class WordChain:
 
     @property
     def hint(self) -> str | None:
-        """Return a random hint word that fits the current required prefix."""
+        """Return a random hint word that fits the current required prefix.
+
+        Only one hint is allowed per game. Returns ``None`` once a hint
+        has already been used.
+        """
+        if self._hint_used:
+            return None
+        self._hint_used = True
         if not self.chain:
             return None
         required = self._required_prefix

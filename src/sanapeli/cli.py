@@ -65,7 +65,7 @@ def _play_game(conn: sqlite3.Connection, rule_length: int) -> None:
             if hint:
                 print(f"Hint: try '{hint}'")
             else:
-                print("No hints available.")
+                print("Hint already used.")
             continue
 
         try:
